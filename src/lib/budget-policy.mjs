@@ -14,7 +14,8 @@ export function estimateVideoCostCents(rateCentsPerFiveSeconds, durationSeconds)
   if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) {
     throw new Error("视频时长无效");
   }
-  return Math.ceil(rateCentsPerFiveSeconds * durationSeconds / 5);
+  // Reserve complete five-second billing blocks so short clips are never under-reserved.
+  return rateCentsPerFiveSeconds * Math.ceil(durationSeconds / 5);
 }
 
 export function fitsBudget(spentCents, reservedCents, requestedCents, limitCents = MAX_BUDGET_CENTS) {

@@ -18,10 +18,11 @@ test("price conversion rounds upward to avoid under-reserving", () => {
   assert.equal(usdRateToCents("-1"), null);
 });
 
-test("1080p video estimate scales by clip duration and rounds upward", () => {
+test("video budget reserves complete five-second billing blocks", () => {
+  assert.equal(estimateVideoCostCents(285, 4), 285);
   assert.equal(estimateVideoCostCents(285, 5), 285);
+  assert.equal(estimateVideoCostCents(285, 6), 570);
   assert.equal(estimateVideoCostCents(285, 10), 570);
-  assert.equal(estimateVideoCostCents(285, 4), 228);
 });
 
 test("budget reservation cannot exceed the hard ceiling", () => {

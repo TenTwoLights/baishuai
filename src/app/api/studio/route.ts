@@ -118,7 +118,7 @@ export async function POST(req: Request) {
         where: { id: str(body.id, 100), projectId: project.id }
       });
       if (!job) return fail("任务不存在", 404);
-      if (!["uncertain", "failed"].includes(job.status)) return fail("只有待人工核对或失败任务可以结算");
+      if (!["uncertain", "failed", "cancelled", "expired"].includes(job.status)) return fail("只有待人工核对或终止任务可以结算");
       if (body.decision !== "release" && body.decision !== "settle") return fail("结算选择无效");
       await reconcileJobReservation(job.id, body.decision);
       return NextResponse.json({ success: true });

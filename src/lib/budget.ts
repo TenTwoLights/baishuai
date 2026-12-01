@@ -10,7 +10,7 @@ export function configuredUsdRateCents(name: string) {
 }
 
 export function estimateVideoCents(rateCentsPerFiveSeconds: number, durationSeconds: number) {
-  return Math.ceil(rateCentsPerFiveSeconds * durationSeconds / 5);
+  return rateCentsPerFiveSeconds * Math.ceil(durationSeconds / 5);
 }
 
 async function ensureBudgetAndMigrate(tx: any) {
