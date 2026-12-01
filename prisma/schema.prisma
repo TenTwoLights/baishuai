@@ -100,6 +100,15 @@ model Asset {
   project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
 }
 
+model BudgetAccount {
+  id                 String   @id
+  limitCents         Int      @default(3000)
+  reservedCents      Int      @default(0)
+  spentEstimateCents Int      @default(0)
+  activeJobs         Int      @default(0)
+  updatedAt          DateTime @updatedAt
+}
+
 model GenerationJob {
   id                 String    @id @default(cuid())
   projectId          String
@@ -115,6 +124,9 @@ model GenerationJob {
   error              String    @default("")
   estimatedCostCents Int       @default(0)
   actualCostCents    Int       @default(0)
+  reservedCostCents  Int       @default(0)
+  billingState       String    @default("none")
+  slotHeld           Boolean   @default(false)
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
   completedAt        DateTime?
