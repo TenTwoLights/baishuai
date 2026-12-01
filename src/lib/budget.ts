@@ -13,11 +13,46 @@ export function estimateVideoCents(rateCentsPerFiveSeconds: number, durationSeco
   return Math.ceil(rateCentsPerFiveSeconds * durationSeconds / 5);
 }
 
-export async function getBudgetSummary() {
-  const account = await prisma.budgetAccount.upsert({
+async function ensureBudgetAndMigrate(tx: any) {
+  await tx.budgetAccount.upsert({
     where: { id: "local" },
     create: { id: "local", limitCents: MAX_BUDGET_CENTS },
     update: { limitCents: MAX_BUDGET_CENTS }
+  });
+
+  // Preserve any estimated spend from V0.2 jobs when upgrading an existing local database.
+  const legacyJobs = await tx.generationJob.findMany({
+    where: { billingState: "none", estimatedCostCents: { gt: 0 } }
+  });
+  for (const job of legacyJobs) {
+    const succeeded = job.status === "succeeded";
+    const slotHeld = ["submitting", "queued", "running", "saving", "uncertain"].includes(job.status);
+    const changed = await tx.generationJob.updateMany({
+      where: { id: job.id, billingState: "none" },
+      data: {
+        billingState: succeeded ? "estimated" : "review",
+        reservedCostCents: succeeded ? 0 : job.estimatedCostCents,
+        slotHeld
+      }
+    });
+    if (changed.count === 1) {
+      await tx.budgetAccount.update({
+        where: { id: "local" },
+        data: succeeded
+          ? { spentEstimateCents: { increment: job.estimatedCostCents } }
+          : {
+              reservedCents: { increment: job.estimatedCostCents },
+              ...(slotHeld ? { activeJobs: { increment: 1 } } : {})
+            }
+      });
+    }
+  }
+}
+
+export async function getBudgetSummary() {
+  const account = await prisma.$transaction(async tx => {
+    await ensureBudgetAndMigrate(tx);
+    return tx.budgetAccount.findUniqueOrThrow({ where: { id: "local" } });
   });
   const remainingCents = Math.max(0, MAX_BUDGET_CENTS - account.reservedCents - account.spentEstimateCents);
   return {
@@ -43,11 +78,7 @@ export async function createReservedJob(data: NewReservedJob, costCents: number)
     throw new Error("BUDGET_LIMIT:本次任务费用估算无效或超过 $30 总预算");
   }
   return prisma.$transaction(async tx => {
-    await tx.budgetAccount.upsert({
-      where: { id: "local" },
-      create: { id: "local", limitCents: MAX_BUDGET_CENTS },
-      update: { limitCents: MAX_BUDGET_CENTS }
-    });
+    await ensureBudgetAndMigrate(tx);
     const changed = await tx.$executeRawUnsafe(
       'UPDATE "BudgetAccount" SET "reservedCents" = "reservedCents" + ?, "activeJobs" = "activeJobs" + 1, "updatedAt" = CURRENT_TIMESTAMP WHERE "id" = ? AND "spentEstimateCents" + "reservedCents" + ? <= "limitCents" AND "limitCents" <= ? AND "activeJobs" < 1',
       costCents, "local", costCents, MAX_BUDGET_CENTS
