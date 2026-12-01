@@ -224,7 +224,7 @@ export default function Studio() {
                     {["queued", "running", "saving"].includes(job.status) && (
                       <button disabled={busy} onClick={() => act("poll", { id: job.id })}>查询任务状态</button>
                     )}
-                    {["uncertain", "failed", "cancelled", "expired"].includes(job.status) && job.reservedCostCents > 0 && (
+                    {["submitting", "uncertain", "failed", "cancelled", "expired"].includes(job.status) && job.reservedCostCents > 0 && (
                       <div className="toolbar">
                         <button disabled={busy} onClick={() => {
                           if (window.confirm("只有在服务商控制台确认任务未产生费用或未创建任务时，才可释放预留预算。确定继续？")) {
