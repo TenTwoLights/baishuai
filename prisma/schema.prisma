@@ -1,0 +1,123 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Project {
+  id         String           @id @default(cuid())
+  title      String
+  genre      String           @default("都市爽剧")
+  logline    String           @default("")
+  status     String           @default("draft")
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  episodes   Episode[]
+  characters Character[]
+  scenes     Scene[]
+  assets     Asset[]
+  jobs       GenerationJob[]
+}
+
+model Episode {
+  id            String   @id @default(cuid())
+  projectId     String
+  title         String
+  episodeNumber Int
+  script        String   @default("")
+  status        String   @default("draft")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  project       Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  shots         Shot[]
+
+  @@unique([projectId, episodeNumber])
+}
+
+model Shot {
+  id                String           @id @default(cuid())
+  episodeId         String
+  shotNumber        Int
+  sceneName         String           @default("")
+  characters        String           @default("")
+  shotType          String           @default("中景")
+  cameraMove        String           @default("固定镜头")
+  description       String           @default("")
+  dialogue          String           @default("")
+  prompt            String           @default("")
+  duration          Int              @default(5)
+  status            String           @default("draft")
+  generatedVideoUrl String           @default("")
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  episode           Episode          @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+  jobs              GenerationJob[]
+}
+
+model Character {
+  id                String   @id @default(cuid())
+  projectId         String
+  name              String
+  role              String   @default("配角")
+  description       String   @default("")
+  appearance        String   @default("")
+  costume           String   @default("")
+  referenceImageUrl String   @default("")
+  voiceProfile      String   @default("")
+  continuityNotes   String   @default("")
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  project           Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+model Scene {
+  id                String   @id @default(cuid())
+  projectId         String
+  name              String
+  location          String   @default("")
+  description       String   @default("")
+  lighting          String   @default("")
+  referenceImageUrl String   @default("")
+  continuityNotes   String   @default("")
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  project           Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+model Asset {
+  id        String   @id @default(cuid())
+  projectId String
+  kind      String
+  name      String
+  prompt    String   @default("")
+  url       String
+  provider  String   @default("byteplus")
+  metadata  String   @default("{}")
+  createdAt DateTime @default(now())
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+model GenerationJob {
+  id                 String    @id @default(cuid())
+  projectId          String
+  shotId             String?
+  provider           String    @default("byteplus")
+  kind               String    @default("video")
+  model              String
+  status             String    @default("queued")
+  externalTaskId     String    @default("")
+  prompt             String
+  inputJson          String    @default("{}")
+  outputUrl          String    @default("")
+  error              String    @default("")
+  estimatedCostCents Int       @default(0)
+  actualCostCents    Int       @default(0)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  completedAt        DateTime?
+  project            Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  shot               Shot?     @relation(fields: [shotId], references: [id], onDelete: SetNull)
+}
