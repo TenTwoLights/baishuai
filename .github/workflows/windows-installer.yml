@@ -82,7 +82,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v0.3.1
-          target_commitish: \${{ github.sha }}
+          target_commitish: ${{ github.sha }}
           name: 短剧工场 Windows 安装包 v0.3.1
           body: |
             Windows 10/11 x64 本地安装包。
@@ -99,4 +99,4 @@ jobs:
           fail_on_unmatched_files: true
           overwrite_files: true
         env:
-          GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

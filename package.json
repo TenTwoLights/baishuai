@@ -53,7 +53,7 @@
         "to": "runtime/node.exe"
       }
     ],
-    "artifactName": "ShortDramaStudio-Setup-\${version}-\${arch}.\${ext}",
+    "artifactName": "ShortDramaStudio-Setup-${version}-${arch}.${ext}",
     "win": {
       "target": [
         {
