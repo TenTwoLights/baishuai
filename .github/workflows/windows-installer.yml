@@ -33,14 +33,14 @@ jobs:
       - name: Create clean installer database template
         shell: pwsh
         run: |
-          $env:DATABASE_URL = "file:./prisma/installer-template.db"
+          $env:DATABASE_URL = "file:./installer-template.db"
           if (Test-Path "prisma/installer-template.db") { Remove-Item "prisma/installer-template.db" -Force }
           npx prisma db push --skip-generate
 
       - name: Build Next.js standalone application
         shell: pwsh
         run: |
-          $env:DATABASE_URL = "file:./prisma/installer-template.db"
+          $env:DATABASE_URL = "file:./installer-template.db"
           npm run build
 
       - name: Assemble offline Windows runtime
