@@ -1,0 +1,102 @@
+name: Build Windows installer
+
+on:
+  push:
+    branches: [ai-drama-platform-mvp]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows-installer:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      APP_ENABLE_PAID_GENERATION: "false"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Generate Prisma client
+        run: npx prisma generate
+
+      - name: Create clean installer database template
+        shell: pwsh
+        run: |
+          $env:DATABASE_URL = "file:./prisma/installer-template.db"
+          if (Test-Path "prisma/installer-template.db") { Remove-Item "prisma/installer-template.db" -Force }
+          npx prisma db push --skip-generate
+
+      - name: Build Next.js standalone application
+        shell: pwsh
+        run: |
+          $env:DATABASE_URL = "file:./prisma/installer-template.db"
+          npm run build
+
+      - name: Assemble offline Windows runtime
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "dist-runtime/app" | Out-Null
+          New-Item -ItemType Directory -Force -Path "dist-runtime/app/.next" | Out-Null
+          New-Item -ItemType Directory -Force -Path "dist-runtime/app/prisma" | Out-Null
+          Get-ChildItem ".next/standalone" -Force | Copy-Item -Destination "dist-runtime/app" -Recurse -Force
+          Copy-Item ".next/static" "dist-runtime/app/.next/static" -Recurse -Force
+          if (Test-Path "public") { Copy-Item "public" "dist-runtime/app/public" -Recurse -Force }
+          Copy-Item "prisma/installer-template.db" "dist-runtime/app/prisma/installer-template.db" -Force
+          Copy-Item (Get-Command node).Source "dist-runtime/node.exe" -Force
+          if (!(Test-Path "dist-runtime/app/server.js")) { throw "Next.js standalone server.js was not packaged" }
+          if (!(Test-Path "dist-runtime/app/node_modules/.prisma/client")) { throw "Prisma generated client is missing from standalone runtime" }
+          if (!(Test-Path "dist-runtime/node.exe")) { throw "Bundled Node.js runtime is missing" }
+
+      - name: Build Windows setup executable
+        run: npm run desktop:package
+
+      - name: Verify installer output
+        shell: pwsh
+        run: |
+          $installer = "release/ShortDramaStudio-Setup-0.3.1-x64.exe"
+          if (!(Test-Path $installer)) { throw "Installer not found: $installer" }
+          $item = Get-Item $installer
+          if ($item.Length -lt 50000000) { throw "Installer unexpectedly small: $($item.Length) bytes" }
+          Write-Host "Installer ready: $($item.FullName) ($($item.Length) bytes)"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ShortDramaStudio-Windows-x64-Installer
+          path: release/ShortDramaStudio-Setup-0.3.1-x64.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish downloadable GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.3.1
+          target_commitish: \${{ github.sha }}
+          name: 短剧工场 Windows 安装包 v0.3.1
+          body: |
+            Windows 10/11 x64 本地安装包。
+
+            - 内置 Node.js 运行环境，无需单独安装 Node.js。
+            - 安装后创建桌面快捷方式。
+            - 数据库与生成素材保存在当前 Windows 用户的 AppData。
+            - 付费生成默认关闭；未内置 API Key，不会自动触发付费生成。
+            - 本版本仅用于本地单用户测试，不要部署到公网。
+
+            注意：此安装程序尚未进行代码签名，Windows SmartScreen 可能显示未知发布者提示。
+          files: release/ShortDramaStudio-Setup-0.3.1-x64.exe
+          make_latest: true
+          fail_on_unmatched_files: true
+          overwrite_files: true
+        env:
+          GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}

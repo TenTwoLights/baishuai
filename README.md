@@ -1,45 +1,30 @@
-# 短剧工场 V0.3（本地安全测试版）
+# 短剧工场 V0.3.1（Windows 本地安装版）
 
-## 本轮安全策略
-- 仅允许通过 localhost / 127.0.0.1 访问 API；dev 和 start 命令绑定 127.0.0.1。
-- API 校验 Host、Origin、Fetch Metadata 和 JSON Content-Type，降低跨站请求风险。
-- 付费生成总开关默认关闭：APP_ENABLE_PAID_GENERATION=false。
-- 服务端固定 $30（3000 美分）总预算上限，使用数据库原子预留，避免并发请求绕过预算。
-- 图片和视频任务均先预留预算；不确定任务不会自动重试或自动释放预算。
-- 单次仅允许一个图片/视频生成任务占用生成槽位。
-- 1080P 视频生成价格必须从 BytePlus 控制台准确填写；缺少价格或 API Key 时，服务端拒绝生成。
-- 未经用户后续明确批准，不得打开付费生成开关，不得发起真实生成请求。
+## Windows 一键安装
+从 GitHub Releases 下载 `ShortDramaStudio-Setup-0.3.1-x64.exe`，双击安装即可。安装包内置 Node.js 运行环境，不需要另外安装 Node.js、Git 或执行 PowerShell 命令。
 
-## 本地 Windows 启动
-需要 Node.js 20+。
+安装完成后，桌面会出现“短剧工场”快捷方式。双击后程序会自动启动本机服务并打开工作台。
 
-1. 克隆仓库并切换到 ai-drama-platform-mvp 分支。
-2. 在项目根目录复制 .env.example 为 .env。
-3. 保持 APP_ENABLE_PAID_GENERATION=false，不要填写 API Key。
-4. PowerShell 执行：
-   - npm install
-   - npx prisma generate
-   - npm run db:push
-   - npm run dev
-5. 浏览器访问 http://127.0.0.1:3000。
+## 本地数据位置
+- 数据库：当前 Windows 用户 AppData\Roaming\ShortDramaStudio\data\studio.db
+- 生成素材：当前 Windows 用户 AppData\Roaming\ShortDramaStudio\generated
+- 运行日志：当前 Windows 用户 AppData\Roaming\ShortDramaStudio\logs\studio.log
 
-首次更新 V0.3 数据库时，npx prisma db push 会新增预算账户和任务计费字段。请先备份已有 prisma/dev.db。
+卸载程序不会主动清理上述用户数据。重新安装同一版本会保留数据库与素材。
 
-## 费用控制说明
-硬预算上限是应用层按量价估算的 $30。必须使用服务商控制台实际单价填写：
-- SEEDREAM_ESTIMATED_USD_PER_IMAGE
-- SEEDANCE_ESTIMATED_USD_PER_5S_1080P
+## 安全和费用
+- 只监听 127.0.0.1，不对局域网或公网开放。
+- APP_ENABLE_PAID_GENERATION 固定为 false。
+- BYTEPLUS_API_KEY 为空。
+- 图片、视频价格配置为空。
+- 不会自动购买服务或调用付费生成接口。
+- $30 预算锁代码保留；未配置供应商单价时生成接口拒绝请求。
 
-估算会向上取整到美分。预留预算与估算结算共同占用 $30。应用预算锁不是 BytePlus 实时账单或信用卡消费上限；供应商可能存在规格差异、音频计费、税费、价格更新或账单延迟。首次开启付费前必须核对价格，并在 BytePlus 控制台设置可用的账户/消费限额。
+## 兼容性
+Windows 10/11 x64。需要网络连接用于首次安装包下载；安装后本地工作台可离线打开。真正的 AI 生成服务需要将来经过用户再次确认并配置 API Key 与供应商价格。
 
-## 付费生成
-APP_ENABLE_PAID_GENERATION=false 必须保持不变，除非用户之后再次明确批准。设置为 true 仍需 API Key 和准确单价。代码本轮没有调用任何真实图片/视频生成 API，也没有购买服务。
+## 卸载与备份
+卸载应用不会删除用户数据。需要迁移电脑时，请先退出应用，再备份上述 ShortDramaStudio 文件夹。
 
-## 任务核对
-状态为 uncertain 或 failed 且有预算预留时：
-- 仅当服务商控制台确认没有产生费用/任务时，选择释放预留。
-- 确认已计费且任务结束时，选择按预估金额结算。
-- 不确定时保持预留，不要重试。
-
-## 已知限制
-当前仍是本地单用户开发版，无正式登录系统；不要部署公网。素材保存到本机 public/generated。没有自动后台 Worker、自动轮询、真实账单同步、对象存储、GPT 导演、人物一致性自动引用、配音、剪辑或成片导出。
+## SmartScreen
+当前安装包未进行代码签名，Windows 可能显示“未知发布者”或 SmartScreen 警告。这不代表已经签名或经过微软信誉验证；请仅从本项目的 GitHub Releases 下载。
